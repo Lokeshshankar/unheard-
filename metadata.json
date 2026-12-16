@@ -1,0 +1,10 @@
+{
+  "name": "UNHEARD – A Voice That Listens",
+  "description": "A free, human-to-human emotional listening initiative with an open-ended conversational AI voice companion where people can talk freely or request a private human conversation without creating an account.",
+  "requestFramePermissions": [
+    "microphone"
+  ],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}
