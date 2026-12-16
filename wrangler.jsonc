@@ -1,6 +1,6 @@
 {
   "$schema": "https://developers.cloudflare.com/workers/wrangler/config-schema.json",
-  "name": "unheard-voice-companion",
+  "name": "unheard-voice",
   "main": "worker/index.ts",
   "compatibility_date": "2026-04-01",
   "assets": {
