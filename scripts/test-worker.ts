@@ -1,4 +1,6 @@
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import path from 'node:path';
 import { GoogleGenAI } from '@google/genai';
 import {
   CHAT_MODEL,
@@ -12,20 +14,51 @@ import type { WorkerEnv } from '../worker/types.ts';
 
 async function testHealthAndStaticAssetRouting(): Promise<void> {
   let assetFetchCalled = false;
-  const handler = createWorkerHandler();
+  let geminiCalledOnNonApi = false;
+  const handler = createWorkerHandler({
+    chatGenerator: async () => {
+      geminiCalledOnNonApi = true;
+      return 'unexpected';
+    },
+  });
 
   const envUnconfigured: WorkerEnv = {
     ASSETS: {
       fetch: async (req) => {
         assetFetchCalled = true;
         const url = typeof req === 'string' ? req : req.url;
-        return new Response(`asset:${new URL(url).pathname}`, { status: 200 });
+        const pathname = new URL(url).pathname;
+        if (pathname === '/') {
+          return new Response('<!doctype html><html><body>UNHEARD</body></html>', {
+            status: 200,
+            headers: { 'Content-Type': 'text/html; charset=utf-8' },
+          });
+        }
+        return new Response(`asset:${pathname}`, { status: 200 });
       },
     },
   };
 
-  // Unconfigured health reports configured: false cleanly
-  const healthRes = await handler(
+  // GET / serves index.html via ASSETS without GEMINI_API_KEY or calling Gemini
+  const homeRes = await handler(
+    new Request('https://unheard.workers.dev/'),
+    envUnconfigured
+  );
+  assert.equal(homeRes.status, 200);
+  assert.equal(assetFetchCalled, true);
+  assert.equal(geminiCalledOnNonApi, false);
+  assert.ok((await homeRes.text()).includes('UNHEARD'));
+
+  // Missing ASSETS binding fails cleanly with 404 rather than unhandled 500
+  const noAssetsHomeRes = await handler(
+    new Request('https://unheard.workers.dev/'),
+    {}
+  );
+  assert.equal(noAssetsHomeRes.status, 404);
+
+  // Unconfigured health reports configured: false cleanly (no chatGenerator override)
+  const rawHandler = createWorkerHandler();
+  const healthRes = await rawHandler(
     new Request('https://unheard.workers.dev/api/companion/health'),
     envUnconfigured
   );
@@ -42,7 +75,7 @@ async function testHealthAndStaticAssetRouting(): Promise<void> {
   assert.equal(healthRes.headers.get('X-Frame-Options'), 'DENY');
 
   // Configured health reports configured: true
-  const configuredRes = await handler(
+  const configuredRes = await rawHandler(
     new Request('https://unheard.workers.dev/api/companion/health'),
     { ...envUnconfigured, GEMINI_API_KEY: 'test-key-never-exposed' }
   );
@@ -55,8 +88,33 @@ async function testHealthAndStaticAssetRouting(): Promise<void> {
     new Request('https://unheard.workers.dev/privacy-safety'),
     envUnconfigured
   );
-  assert.equal(assetFetchCalled, true);
+  assert.equal(assetRes.status, 200);
   assert.equal(await assetRes.text(), 'asset:/privacy-safety');
+  assert.equal(geminiCalledOnNonApi, false);
+
+  // Verify wrangler.jsonc and built dist/ output match and reference real assets
+  const wranglerConfig = JSON.parse(fs.readFileSync('wrangler.jsonc', 'utf8')) as {
+    workers_dev?: boolean;
+    assets?: { directory?: string; binding?: string; run_worker_first?: string[] };
+  };
+  assert.equal(wranglerConfig.workers_dev, true);
+  assert.equal(wranglerConfig.assets?.directory, './dist');
+  assert.equal(wranglerConfig.assets?.binding, 'ASSETS');
+  assert.deepEqual(wranglerConfig.assets?.run_worker_first, ['/api/*']);
+
+  const distIndexPath = path.resolve('dist', 'index.html');
+  if (fs.existsSync(distIndexPath)) {
+    const html = fs.readFileSync(distIndexPath, 'utf8');
+    const assetMatches = [...html.matchAll(/(?:src|href)="(\/assets\/[^"]+)"/g)].map((m) => m[1]);
+    assert.ok(assetMatches.length >= 2, 'Expected built JS and CSS assets in dist/index.html');
+    for (const rel of assetMatches) {
+      const fullPath = path.resolve('dist', rel.replace(/^\//, ''));
+      assert.ok(fs.existsSync(fullPath), `Missing built asset referenced by index.html: ${rel}`);
+    }
+    assert.ok(fs.existsSync(path.resolve('dist', 'og-image.jpg')));
+    assert.ok(fs.existsSync(path.resolve('dist', 'robots.txt')));
+    assert.ok(fs.existsSync(path.resolve('dist', '_headers')));
+  }
 
   // Unknown /api/* route returns 404 JSON
   const unknownApiRes = await handler(
@@ -67,7 +125,7 @@ async function testHealthAndStaticAssetRouting(): Promise<void> {
   const unknownJson = (await unknownApiRes.json()) as { code: string };
   assert.equal(unknownJson.code, 'API_NOT_FOUND');
 
-  console.log('PASS: Worker /api/companion/health, ASSETS passthrough, and 404 API routing verified.');
+  console.log('PASS: Worker GET /, /api/companion/health, ASSETS passthrough, dist assets, and 404 API routing verified.');
 }
 
 async function testChatEndpointAndSecurityBoundaries(): Promise<void> {

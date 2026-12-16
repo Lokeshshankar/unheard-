@@ -295,7 +295,8 @@ export function createWorkerHandler(options: WorkerHandlerOptions = {}) {
     options.contactSessionMaxRequests ?? 3
   );
   const chatQueue = new BoundedConcurrencyQueue(maxConcurrentChat, maxQueuedChat);
-  const fetchFn = options.fetchImpl ?? fetch;
+  const fetchFn: typeof fetch =
+    options.fetchImpl ?? ((input, init) => globalThis.fetch(input, init));
 
   async function sendResendEmail(params: {
     request: ValidatedContactRequest;
@@ -356,18 +357,19 @@ export function createWorkerHandler(options: WorkerHandlerOptions = {}) {
     return { provider: 'resend', messageId: data.id };
   }
 
-  return async function handleRequest(request: Request, env: WorkerEnv): Promise<Response> {
-    const url = new URL(request.url);
-    const pathname = url.pathname;
-    const method = request.method.toUpperCase();
+  return async function handleRequest(request: Request, env: WorkerEnv = {}): Promise<Response> {
+    try {
+      const url = new URL(request.url);
+      const pathname = url.pathname;
+      const method = request.method.toUpperCase();
 
-    // Non-API routes pass straight through to Cloudflare Static Assets when present
-    if (!pathname.startsWith('/api/')) {
-      if (env.ASSETS) {
-        return env.ASSETS.fetch(request);
+      // Non-API routes pass straight through to Cloudflare Static Assets without touching Gemini or secrets
+      if (!pathname.startsWith('/api/')) {
+        if (env?.ASSETS && typeof env.ASSETS.fetch === 'function') {
+          return await env.ASSETS.fetch(request);
+        }
+        return jsonResponse({ error: 'Not found.', code: 'NOT_FOUND' }, 404);
       }
-      return jsonResponse({ error: 'Not found.', code: 'NOT_FOUND' }, 404);
-    }
 
     const { headers: corsHeaders, crossOriginRejected } = buildCorsHeaders(request, env);
 
@@ -936,18 +938,26 @@ export function createWorkerHandler(options: WorkerHandlerOptions = {}) {
       );
     }
 
-    return jsonResponse(
-      { error: 'Unknown API endpoint.', code: 'API_NOT_FOUND' },
-      404,
-      corsHeaders
-    );
+      return jsonResponse(
+        { error: 'Unknown API endpoint.', code: 'API_NOT_FOUND' },
+        404,
+        corsHeaders
+      );
+    } catch (err) {
+      const errName = err instanceof Error ? err.name : 'UnexpectedError';
+      console.error('Worker request error:', errName);
+      return jsonResponse(
+        { error: 'The server encountered an unexpected error.', code: 'WORKER_INTERNAL_ERROR' },
+        500
+      );
+    }
   };
 }
 
 const defaultHandler = createWorkerHandler();
 
 export default {
-  async fetch(request: Request, env: WorkerEnv): Promise<Response> {
+  async fetch(request: Request, env: WorkerEnv = {}): Promise<Response> {
     return defaultHandler(request, env);
   },
 };
