@@ -115,6 +115,9 @@ export default defineConfig(({mode}) => {
   let resolvedConfig: ResolvedConfig | null = null;
 
   return {
+    build: {
+      outDir: 'dist',
+    },
     plugins: [
       react(),
       tailwindcss(),
@@ -126,16 +129,22 @@ export default defineConfig(({mode}) => {
         configResolved(config: ResolvedConfig): void {
           resolvedConfig = config;
         },
-        closeBundle(error?: Error): void {
-          if (error) {
-            return;
+        writeBundle(outputOptions): void {
+          if (!resolvedConfig) {
+            throw new Error(
+              'copy-assets-and-build-seo: Vite resolvedConfig was unavailable during writeBundle.'
+            );
           }
-          const outDir = resolvedConfig
-            ? path.resolve(resolvedConfig.root, resolvedConfig.build.outDir)
-            : path.resolve(rootDir, 'dist');
-          const srcAssets = path.resolve(rootDir, 'src/assets');
+          const outDir = outputOptions.dir
+            ? path.resolve(outputOptions.dir)
+            : path.resolve(resolvedConfig.root, resolvedConfig.build.outDir);
+
+          fs.mkdirSync(outDir, {recursive: true});
+
+          const srcAssets = path.resolve(resolvedConfig.root, 'src/assets');
           const distAssets = path.resolve(outDir, 'src/assets');
-          if (fs.existsSync(outDir) && fs.existsSync(srcAssets)) {
+          if (fs.existsSync(srcAssets)) {
+            fs.mkdirSync(path.dirname(distAssets), {recursive: true});
             fs.cpSync(srcAssets, distAssets, {recursive: true, force: true});
           }
           const unusedGeneratedAssets = path.resolve(outDir, 'assets/aistudio');
@@ -186,7 +195,7 @@ export default defineConfig(({mode}) => {
             'utf8'
           );
 
-          const envForBuild = loadEnv(mode, rootDir, '');
+          const envForBuild = loadEnv(mode, resolvedConfig.root, '');
           const rawApiBase = (envForBuild.VITE_API_BASE_URL || '').trim();
           const distHeadersPath = path.resolve(outDir, '_headers');
           if (rawApiBase && fs.existsSync(distHeadersPath)) {
