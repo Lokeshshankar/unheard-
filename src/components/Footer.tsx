@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { Check, Copy, Mail } from 'lucide-react';
 import { siteConfig } from '../config/siteConfig';
 import { ActivePage } from './Header';
+import { UnheardLogo } from './UnheardLogo';
 import {
   buildGmailComposeHref,
   copyTextToClipboard,
@@ -28,9 +29,7 @@ export function Footer({ onNavigatePage }: FooterProps) {
       <div className="mx-auto max-w-6xl px-4 sm:px-6 lg:px-8">
         <div className="grid grid-cols-1 gap-8 border-b border-[#E9D5FF]/12 pb-10 md:grid-cols-12">
           <div className="md:col-span-5">
-            <p className="font-display text-xl font-semibold text-[#FFF8FC]">
-              {siteConfig.brandName} — {siteConfig.tagline}
-            </p>
+            <UnheardLogo size="md" showTagline />
             <p className="mt-3 max-w-sm text-sm leading-relaxed text-[#E9D5FF]/80">
               A free, human-to-human emotional listening initiative. Peer listening only—not
               therapy, medical advice, or emergency intervention.

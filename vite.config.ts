@@ -104,6 +104,11 @@ function applyPageSeoToHtml(
       /<script type="application\/ld\+json">[\s\S]*?<\/script>/,
       `<script type="application/ld+json">\n${privacyJsonLd}\n    </script>`
     );
+  } else if (siteUrl) {
+    html = html.replace(
+      /("@type":\s*"WebSite",\s*\n\s*"name":\s*"UNHEARD – A Voice That Listens",)/,
+      `$1\n            "url": "${escapeHtmlAttr(`${siteUrl}/`)}",`
+    );
   }
 
   return html;

@@ -112,8 +112,22 @@ async function testHealthAndStaticAssetRouting(): Promise<void> {
       assert.ok(fs.existsSync(fullPath), `Missing built asset referenced by index.html: ${rel}`);
     }
     assert.ok(fs.existsSync(path.resolve('dist', 'og-image.jpg')));
-    assert.ok(fs.existsSync(path.resolve('dist', 'robots.txt')));
+    assert.ok(fs.existsSync(path.resolve('dist', 'favicon.svg')));
     assert.ok(fs.existsSync(path.resolve('dist', '_headers')));
+
+    const robotsTxt = fs.readFileSync(path.resolve('dist', 'robots.txt'), 'utf8');
+    assert.ok(robotsTxt.includes('User-agent: *'));
+    assert.ok(robotsTxt.includes('Allow: /'));
+    assert.ok(robotsTxt.includes('Sitemap: https://unheard.voicecompanion.workers.dev/sitemap.xml'));
+
+    const sitemapPath = path.resolve('dist', 'sitemap.xml');
+    assert.ok(fs.existsSync(sitemapPath), 'Expected dist/sitemap.xml to exist');
+    const sitemapXml = fs.readFileSync(sitemapPath, 'utf8');
+    assert.ok(sitemapXml.includes('<?xml version="1.0"'));
+    assert.ok(sitemapXml.includes('https://unheard.voicecompanion.workers.dev/'));
+    assert.ok(sitemapXml.includes('https://unheard.voicecompanion.workers.dev/privacy-safety'));
+    assert.equal(sitemapXml.includes('#'), false);
+    assert.equal(sitemapXml.includes('/owner-requests'), false);
   }
 
   // Unknown /api/* route returns 404 JSON

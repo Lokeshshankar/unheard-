@@ -3,6 +3,7 @@ import { ChevronRight, Menu, ShieldAlert, X } from 'lucide-react';
 import { AnimatePresence, motion, useReducedMotion, useScroll, useSpring } from 'motion/react';
 import { siteConfig } from '../config/siteConfig';
 import { useComfort } from '../context/ComfortContext';
+import { UnheardLogo } from './UnheardLogo';
 
 export type ActivePage = 'home' | 'privacy' | 'owner';
 
@@ -76,16 +77,17 @@ export function Header({ activePage, onNavigatePage }: HeaderProps) {
     <>
       <header className="sticky top-0 z-40 border-b border-[#E9D5FF]/12 bg-[#130B26]/95 shadow-[0_6px_30px_rgba(19,11,38,0.65)]">
         <div className="mx-auto flex max-w-6xl items-center justify-between gap-4 px-4 py-2.5 sm:gap-6 sm:px-6 sm:py-3.5 lg:px-8">
-          {/* Brand wordmark */}
+          {/* Brand logo */}
           <a
             href="/"
             onClick={(e) => {
               e.preventDefault();
               handleLinkClick('home', 'top');
             }}
-            className="font-display text-xl font-semibold tracking-tight text-[#FFF8FC] whitespace-nowrap shrink-0"
+            aria-label={`${siteConfig.brandName} — ${siteConfig.tagline}, return to top`}
+            className="inline-flex items-center rounded-lg py-0.5 whitespace-nowrap shrink-0 focus-visible:outline-2 focus-visible:outline-[#FFC66D]"
           >
-            {siteConfig.brandName}
+            <UnheardLogo size="sm" />
           </a>
 
           {/* Single-line Desktop Navigation */}
@@ -252,9 +254,7 @@ export function Header({ activePage, onNavigatePage }: HeaderProps) {
               />
 
               <div className="flex items-center justify-between border-b border-[#E9D5FF]/12 pb-3">
-                <span className="font-display text-lg font-semibold text-[#FFF8FC]">
-                  {siteConfig.brandName} — Menu
-                </span>
+                <UnheardLogo size="sm" suffix="Menu" />
                 <button
                   ref={closeDrawerButtonRef}
                   type="button"

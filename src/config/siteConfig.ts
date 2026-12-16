@@ -13,7 +13,7 @@ const PUBLIC_CONTACT_EMAIL = 'unheardofficial1@gmail.com';
 const PUBLIC_UPI_ID = '';
 
 // Edit line 16 below to set your production domain (e.g., https://yourdomain.com):
-const PUBLIC_SITE_URL = '';
+const PUBLIC_SITE_URL = 'https://unheard.voicecompanion.workers.dev';
 
 export function normalizeSiteUrl(rawUrl: string): string {
   const trimmed = rawUrl.trim().replace(/\/+$/, '');

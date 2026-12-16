@@ -3,6 +3,7 @@ import { ArrowDown, Pause, PhoneCall, Play, ShieldAlert, Sparkles, Waves } from 
 import { motion, useReducedMotion, useScroll, useTransform } from 'motion/react';
 import { useComfort } from '../context/ComfortContext';
 import { ListeningWave } from './ListeningWave';
+import { UnheardLogo } from './UnheardLogo';
 
 interface HeroProps {
   onExploreFeelingsClick: () => void;
@@ -90,13 +91,9 @@ export function Hero({
             transition={{ duration: 0.62, ease: [0.16, 1, 0.3, 1] }}
             className="flex flex-col justify-center rounded-2xl border border-[#E9D5FF]/15 bg-[#241044]/84 p-5 shadow-[0_24px_64px_rgba(19,11,38,0.68)] sm:p-8 lg:col-span-6"
           >
-            <p className="text-[11px] font-medium tracking-wide text-[#F044A7] sm:text-sm">
-              UNHEARD
-              <span aria-hidden="true" className="mx-1.5 text-[#E9D5FF]/35 sm:mx-2">
-                ·
-              </span>
-              <span className="text-[#FFC66D]">A Voice That Listens</span>
-            </p>
+            <div className="flex items-center">
+              <UnheardLogo size="xs" showTagline layout="inline" />
+            </div>
 
             <h1
               id="hero-heading"
